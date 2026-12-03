@@ -149,7 +149,7 @@ projection exact on the spectral grid.
 
 ```bash
 # Symbolic equation check (source of truth): CHECK 1-2 report "IDENTICAL",
-# CHECK 3-7 report "OK"
+# CHECK 3-8 report "OK"
 python scripts/check_equations.py
 
 # End-to-end demo: ringdown of a Gaussian pulse, with figures and animations
@@ -161,7 +161,7 @@ python scripts/random_initial_data.py
 # QNM content of that run predicted from its initial data, compared with the waveform
 python scripts/qnm_excitation.py random_data.npz
 
-# Test suite (298 tests; the 92 in test_numba_backend.py need numba, and 46
+# Test suite (303 tests; the 92 in test_numba_backend.py need numba, and 46
 # of those also need a CUDA GPU; tests without them are skipped)
 pytest
 ```
@@ -474,6 +474,7 @@ tests/
   test_numba_backend.py  # 92 tests: numba/CUDA backends vs numpy
   test_initial_data.py   # 20 tests: Chebyshev x harmonic initial data, covariance, script
   test_excitation.py     # 35 tests: QNM excitation coefficients against evolutions
+  test_energy.py         #  5 tests: Regge-Wheeler field, energy decrease, flux balance
 ```
 
 ### `Grid` (`grid.py`)
@@ -644,9 +645,22 @@ For the data of `mode_data` there is a shorter way:
   (`pip install "pyteukolsky[qnm]"`). `find_qnm_frequency(ell, guess)` finds a
   zero of $pW$ near a guess with this module alone.
 
+### Energy (`energy.py`)
+
+For $a=0$, `ReggeWheelerEnergy(grid, M, m)` maps a state $(\psi, v)$ to the field
+$P=(r^2/f)\,L[(r^2/f)\,L(rf^2\psi)]$, $L=(1+2M/r)\partial_T+f\partial_r$ (the spin $-2$
+transformation of Dafermos, Holzegel and Rodnianski), which solves the Regge–Wheeler
+equation, and returns the Killing energy of $P$ on the slice (`energy(psi, v)`) and the
+boundary fluxes (`boundary_fluxes(psi, v)`), with $dE/dT = J_{\rm in} - J_{\rm out}$ and a
+horizon flux that never increases $E$. $\partial_T P$ comes from applying the
+evolution equation twice, so one slice suffices. Each term of $P$ is of order $r^4 P$ for
+outgoing waves, so truncation errors grow like $r^4$; the default outer radius of the
+integral is $20M$, where the energy converges. Derivation, checks and convergence data:
+`docs/energy_norm.tex` (PDF alongside); symbolic checks in CHECK 8.
+
 ## Validation
 
-The solver is tested at every layer (298 tests total; run with `pytest`):
+The solver is tested at every layer (303 tests total; run with `pytest`):
 
 | Layer | File | What it checks |
 |---|---|---|
@@ -659,6 +673,7 @@ The solver is tested at every layer (298 tests total; run with `pytest`):
 | Backends | `test_numba_backend.py` | numba and CUDA match numpy to round-off (skipped without numba or a GPU) |
 | Initial data | `test_initial_data.py` | Chebyshev × harmonic data: derivative, exact $\ell$ projection, rejected inputs, covariance of the random coefficients, the script |
 | QNM excitation | `test_excitation.py` | radial solutions, Wronskian zeros at the QNM frequencies, the $n=0$ coefficient against fits to evolutions, the functions for `mode_data` and the script |
+| Energy | `test_energy.py` | $P$ solves Regge–Wheeler on evolved states, the energy is positive and does not increase, $dE/dT$ equals the boundary fluxes |
 
 **Schwarzschild $\ell=m=2$.** Extracted $M\omega = 0.3717 - 0.0904\,i$ vs. the
 known $0.3737 - 0.0890\,i$ (<2% error at $N_r=100$, $N_\mu=16$); the $N_r$

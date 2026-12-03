@@ -53,6 +53,15 @@ Two checks:
     (c) the coefficients of the recurrence for the series about r = 2
         (excitation.horizon_series) follow from the equation in x = r - 2;
     (d) p (R1 R2' - R1' R2) is independent of r for two solutions.
+
+  CHECK 8 (energy, pyteukolsky.energy), general M, a = 0:
+    (a) the expanded form of P = (r^2/f) L[(r^2/f) L(r f^2 psi)], with
+        L = (1 + 2M/r) d_T + f d_r, used in the code equals the definition;
+    (b) P solves the Regge-Wheeler equation
+          -P_tt + P_{r* r*} - (f/r^2)(l(l+1) - 6M/r) P = 0
+        whenever psi solves the evolved single-l equation (checked per
+        frequency, d_T -> -i omega, with psi'' eliminated by the equation);
+    (c) the same with a wrong innermost weight (r f psi) does not vanish.
 """
 import sympy as sp
 
@@ -382,3 +391,49 @@ dW = sp.diff(wronskian, rx).subs({sp.diff(R1, rx, 2): second_of(R1), sp.diff(R2,
 res_d = sp.simplify(dW)
 print("\n--- 7d: p W independent of r ---")
 print("  residual =", res_d, " ->", "OK" if res_d == 0 else "MISMATCH")
+
+
+# ======================================================================
+# CHECK 8 : Regge-Wheeler field and energy (pyteukolsky.energy), a = 0
+# ======================================================================
+print()
+print("#"*70)
+print("CHECK 8 : P = (r^2/f) L[(r^2/f) L(r f^2 psi)] solves Regge-Wheeler")
+print("#"*70)
+
+r8, M8, l8, w8, T8 = sp.symbols('r M l omega T')
+f8, a8 = 1 - 2*M8/r8, 1 + 2*M8/r8
+A8, B8 = r8**2 + 2*M8*r8, 4*M8*r8
+Cv8, Cr8, D8 = 4*r8 + 6*M8, 6*r8 - 6*M8, r8**2 - 2*M8*r8
+lam8 = (l8 - 2)*(l8 + 3)
+
+# (a) expansion used in pyteukolsky/energy.py
+q = sp.Function('psi')(T8, r8)
+L_op = lambda e: a8*sp.diff(e, T8) + f8*sp.diff(e, r8)
+P_def = (r8**2/f8)*L_op((r8**2/f8)*L_op(r8*f8**2*q))
+P_code = (a8**2*r8**5*sp.diff(q, T8, 2) + 2*a8*r8**5*f8*sp.diff(q, T8, r8)
+          + r8**5*f8**2*sp.diff(q, r8, 2)
+          + r8**3*(2*a8*(2*r8 - M8) - 2*M8*f8)*sp.diff(q, T8)
+          + 4*r8**4*f8*sp.diff(q, r8) + 2*r8**3*q)
+res_8a = sp.simplify(sp.expand(P_def - P_code))
+print("\n--- 8a: expanded P used in the code ---")
+print("  residual =", res_8a, " ->", "OK" if res_8a == 0 else "MISMATCH")
+
+# (b), (c) Regge-Wheeler residual, one frequency at a time
+Q0, Q1 = sp.symbols('Q0 Q1')     # R and R'; R'' from the radial equation
+Q2 = -((Cr8 - sp.I*w8*B8)*Q1 + (A8*w8**2 - sp.I*w8*Cv8 - lam8)*Q0)/D8
+d8 = lambda e: sp.diff(e, r8) + sp.diff(e, Q0)*Q1 + sp.diff(e, Q1)*Q2
+L8 = lambda e: -sp.I*w8*a8*e + f8*d8(e)
+Dstar = lambda e: f8*d8(e) - sp.I*w8*(a8 - 1)*e     # d/dr_* at fixed Schwarzschild t
+
+def regge_wheeler_residual(inner_weight):
+    P = sp.together((r8**2/f8)*L8((r8**2/f8)*L8(inner_weight*Q0)))
+    residual = -(-sp.I*w8)**2*P + Dstar(Dstar(P)) - (f8/r8**2)*(l8*(l8 + 1) - 6*M8/r8)*P
+    return sp.simplify(sp.expand(sp.numer(sp.together(residual))))
+
+res_8b = regge_wheeler_residual(r8*f8**2)
+print("\n--- 8b: Regge-Wheeler residual of P ---")
+print("  residual =", res_8b, " ->", "OK" if res_8b == 0 else "MISMATCH")
+res_8c = regge_wheeler_residual(r8*f8)
+print("\n--- 8c: the same with weight r f (must not vanish) ---")
+print("  ->", "OK (nonzero)" if res_8c != 0 else "UNEXPECTED: vanishes")
