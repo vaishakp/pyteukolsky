@@ -1,0 +1,169 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\newcommand{\dd}{\mathrm{d}}
+
+\title{An energy for \texttt{pyteukolsky} evolutions on Schwarzschild}
+\author{Notes for \texttt{pyteukolsky.energy}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\noindent
+The Teukolsky field has no positive conserved energy of its own. These notes describe
+how \texttt{pyteukolsky.energy} maps the evolved field to a solution $P$ of the
+Regge--Wheeler equation, built from the state $(\psi,v)$ on one slice, and evaluates the
+Killing energy of $P$, which never increases. They also record where the construction is
+accurate on a finite-difference grid. Units $G=c=1$; $a=0$ throughout.
+
+\section{Setup}
+
+\texttt{pyteukolsky} evolves $\psi=r^4\psi_4$, with $\psi_4$ in the horizon-regular tetrad of
+Ref.~\cite{Campanelli:2000nc}, in ingoing Kerr--Schild time $T$. For one $\ell$,
+\begin{equation}
+  A\,\psi_{TT} - B\,\psi_{Tr} - C_v\,\psi_T - \Delta\,\psi_{rr} - C_r\,\psi_r + \lambda\,\psi = 0,
+  \label{eq:mode}
+\end{equation}
+with $A=r^2+2Mr$, $B=4Mr$, $C_v=4r+6M$, $C_r=6r-6M$, $\Delta=r^2-2Mr$ and
+$\lambda=(\ell-2)(\ell+3)$; for several $\ell$ the angular operator of the code replaces
+$-\lambda$. Let $f=1-2M/r$, $a=1+2M/r$ and
+\begin{equation}
+  L = a\,\partial_T + f\,\partial_r ,
+\end{equation}
+which is $\partial_t+\partial_{r_*}$ in Schwarzschild coordinates: the outgoing null
+direction, regular at the horizon.
+
+\section{The Regge--Wheeler field}
+
+Define
+\begin{equation}
+  P = \frac{r^2}{f}\,L\!\left[\frac{r^2}{f}\,L\big(r f^2 \psi\big)\right]
+  \label{eq:P}
+\end{equation}
+This is the spin $-2$ transformation of Dafermos, Holzegel and
+Rodnianski at $a=0$ (Ref.~\cite{Dafermos:2017yrz}, Eqs.~(6), (47)--(48)), a physical-space
+form of Chandrasekhar's transformation theory as they describe it. Their field is built from
+$\alpha^{[-2]}=r^4\psi_4^{\rm Kin}$ (Kinnersley tetrad) with the same null field $L$ and the
+same weights. Since $\psi=r^4\psi_4^{\rm Kin}/\Delta^2=\psi_4^{\rm Kin}/f^2$, the innermost
+quantity $rf^2\psi=\alpha^{[-2]}/r^3$ is theirs, and $P$ above equals $-2$ times their
+$\Psi^{[-2]}=r^3P^{[-2]}$ (up to the sign convention of $\psi_4$). Their Corollary~3.1 states
+that $\Psi^{[-2]}$ satisfies the Regge--Wheeler equation for $a=0$. Expanded,
+\begin{equation}
+  P = a^2 r^5\psi_{TT} + 2a r^5 f\,\psi_{Tr} + r^5 f^2\psi_{rr}
+      + r^3\big[2a(2r-M) - 2Mf\big]\psi_T + 4r^4 f\,\psi_r + 2r^3\psi ,
+  \label{eq:Pexpanded}
+\end{equation}
+and every coefficient is finite at $r=2M$. Whenever $\psi$ solves Eq.~\eqref{eq:mode}, $P$
+solves the Regge--Wheeler equation
+\begin{equation}
+  -\partial_t^2 P + \partial_{r_*}^2 P - \frac{f}{r^2}\left(\ell(\ell+1) - \frac{6M}{r}\right)P = 0 ,
+  \qquad \partial_{r_*}\big|_t = f\,\partial_r + \frac{2M}{r}\,\partial_T ,
+  \label{eq:rw}
+\end{equation}
+with $\partial_t=\partial_T$. Both statements are verified symbolically for general $M$
+in \texttt{scripts/check\_equations.py}, CHECK~8: (a) Eq.~\eqref{eq:Pexpanded} equals
+Eq.~\eqref{eq:P}; (b) the residual of Eq.~\eqref{eq:rw} vanishes identically once
+$\psi''$ is eliminated with Eq.~\eqref{eq:mode} (frequency by frequency, which is
+equivalent because the coefficients do not depend on $T$); (c) with the inner weight
+$rf$ in place of $rf^2$ the residual does not vanish.
+
+\paragraph{On one slice.} $\psi_T=v$ is part of the state, and $\psi_{TT}$ is the
+right-hand side of the evolution equation (evaluated without dissipation). Since
+Eq.~\eqref{eq:mode} is linear with $T$-independent coefficients, $(v,\psi_{TT})$ is
+again a solution, so $\partial_T P$ is Eq.~\eqref{eq:Pexpanded} applied to
+$(v,\psi_{TT},\psi_{TTT})$ with $\psi_{TTT}$ the right-hand side evaluated on
+$(v,\psi_{TT})$. No differences between snapshots are needed.
+
+\section{The energy}
+
+On a slice of constant $T$, from the first grid column outside the horizon to a radius $R$,
+\begin{equation}
+  E(T) = \frac12\int_{2M}^{R}\dd r\oint\dd\Omega
+  \left[\Big(1+\frac{2M}{r}\Big)|\partial_T P|^2 + f\,|\partial_r P|^2
+   + \frac{|\eth P|^2 + (2-6M/r)|P|^2}{r^2}\right].
+  \label{eq:E}
+\end{equation}
+For the angular term the code uses its own angular operator, whose eigenvalue on
+${}_{-2}Y_{\ell m}$ is $-(\ell-2)(\ell+3)$:
+\begin{equation}
+  \oint|\eth P|^2 + \Big(2-\frac{6M}{r}\Big)\oint|P|^2
+  = -\oint\bar P\,(\text{angular}-V)P + \Big(6-\frac{6M}{r}\Big)\oint|P|^2
+  = \sum_\ell\Big[\ell(\ell+1)-\frac{6M}{r}\Big]|P_\ell|^2 ,
+\end{equation}
+exact on the spectral angular grid and positive for $\ell\ge2$, $r\ge2M$. The sphere
+integral of an $m$ mode is $2\pi\sum_k w_k(\cdot)(\mu_k)$ with the grid's weights.
+
+\paragraph{Flux law.} With $e$ and $j$ the energy density and flux of
+Eq.~\eqref{eq:rw} in $(t,r_*)$, $\partial_t e+\partial_{r_*}j=0$, and on the
+Kerr--Schild slices the cross terms in $\partial_TP\,\partial_rP$ cancel, giving
+Eq.~\eqref{eq:E} and
+\begin{equation}
+  \frac{\dd E}{\dd T} = J(r_{\rm in}) - J(R),\qquad
+  J(r) = -\oint \operatorname{Re}\big[\overline{\partial_t P}\,\partial_{r_*}P\big]\,\dd\Omega .
+  \label{eq:flux}
+\end{equation}
+At the horizon $f=0$ and $\partial_{r_*}P=\partial_TP$, so $J(2M)=-\oint|\partial_TP|^2\le0$;
+at $R$, $-J(R)\le0$ for outgoing waves. $E$ therefore does not increase, up to reflections
+from the outer boundary. Kreiss--Oliger dissipation in the evolution removes energy as
+well.
+
+\section{Accuracy on the grid}
+
+For an outgoing wave $L$ nearly annihilates the field: $L\big(e^{-i\omega u}g\big)$ is of
+order $r^{-2}$ relative to the field. Each term of Eq.~\eqref{eq:Pexpanded} is therefore of
+order $r^4$ times $P$, and truncation errors of the radial derivatives enter $P$ multiplied
+by about $r^4$. In an evolution with fourth-order differences, the largest single term was
+$2\times10^2$, $5\times10^2$ and $2\times10^3$ times $|P|$ in $25<r<60$ at far-zone
+spacings $0.25$, $0.125$ and $0.0625\,M$ (the ratio grows because the computed $P$ becomes
+more accurate, i.e.\ smaller), and $E$ with $R=150M$ did not converge. With $R=20M$, the
+default, it converges (Table~\ref{tab:convergence}).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{cccc}
+\toprule
+$T/M$ & spacing $0.125$ & $0.0625$ & $0.03125$ \\
+\midrule
+0  & $5.3462\times10^{11}$ & $5.3727\times10^{11}$ & $5.3746\times10^{11}$ \\
+10 & $9.09\times10^{8}$ & $2.09\times10^{8}$ & $1.97\times10^{8}$ \\
+20 & $9.0631\times10^{6}$ & $9.0542\times10^{6}$ & $9.0675\times10^{6}$ \\
+40 & $4.2512\times10^{6}$ & $4.2492\times10^{6}$ & $4.2519\times10^{6}$ \\
+\bottomrule
+\end{tabular}
+\caption{$E$ with $R=20M$ for $\ell=2$ Chebyshev data supported in $3\le r\le12$
+($M=1$, log-uniform radial map, order 4, dissipation $0.1$). Columns: far-zone spacing.
+$E$ falls by more than $10^{3}$ between $T=5$ and $10$, when the part of the data moving inward
+crosses the horizon; at $T=10$ the coarsest grid does not yet resolve that drop.}
+\label{tab:convergence}
+\end{table}
+
+At spacing $0.0625$ the two sides of Eq.~\eqref{eq:flux} agree to $0.8\%$ ($T=6$), $0.6\%$
+($T=8$), $0.01\%$ ($T=15$) and $0.01\%$ ($T=30$, where $E$ is $10^{-5}$ of its initial
+value). Before the data arrive at the horizon ($T\lesssim3$) both fluxes are negligible and
+$\dd E/\dd T$ measures the numerics: $-3\times10^{8}$ at $T=1$ with dissipation $0.1$, i.e.\
+$6\times10^{-4}$ of $E$ per unit $T$ removed by the dissipation, and $+8\times10^{7}$
+($1.5\times10^{-4}$ of $E$ per unit $T$) without it. The latter is the truncation error of
+$E$ at this resolution, comparable with the change of $E(0)$ between resolutions in
+Table~\ref{tab:convergence}; $E$ decreases in the tests because the dissipation exceeds it.
+
+\section{Tests}
+
+\texttt{tests/test\_energy.py}: the Regge--Wheeler residual of $P$ from an evolved state is
+below $10^{-3}$ of $|\partial_T^2P|$ for $3<r<18$; $E$ is positive and does not increase
+over $0\le T\le40$; $\dd E/\dd T$ agrees with Eq.~\eqref{eq:flux} to 5\% at $T=15$ and $30$;
+an outer radius too close to the boundary is rejected.
+
+\paragraph{A cheaper norm.} The integrand of Eq.~\eqref{eq:E} evaluated on $r\psi$ instead
+of $P$ needs only first derivatives and has no $r^4$ cancellation, but $r\psi$ does not
+solve Eq.~\eqref{eq:rw}, so that norm obeys no flux law and need not decrease. It is not
+implemented.
+
+\bibliographystyle{unsrtnat}
+\bibliography{energy_norm}
+
+\end{document}
